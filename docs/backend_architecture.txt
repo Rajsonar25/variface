@@ -1,0 +1,224 @@
+================================================================================
+                    BACKEND ARCHITECTURE DOCUMENTATION
+                         FastAPI + PyTorch System
+================================================================================
+
+OVERVIEW:
+    The backend is built using FastAPI, a modern Python web framework that
+    provides high performance, automatic API documentation, and easy integration
+    with machine learning models. The architecture follows a modular design
+    pattern separating concerns into distinct layers.
+
+ARCHITECTURE LAYERS:
+    
+    1. API Layer (api/)
+       - FastAPI application initialization and configuration
+       - Route definitions and endpoint handlers
+       - Request/response models using Pydantic
+       - Middleware (CORS, error handling)
+    
+    2. Service Layer (src/)
+       - Model inference logic
+       - Image preprocessing and postprocessing
+       - Heatmap generation
+       - Utility functions
+    
+    3. Data Layer (backend/app/database/)
+       - Optional Supabase integration
+       - Database models and schemas
+       - CRUD operations (planned)
+    
+    4. Configuration Layer
+       - Environment variable management
+       - Application settings
+       - Logging configuration
+
+MAIN COMPONENTS:
+
+    ┌─────────────────────────────────────────────────────────────┐
+    │                        CLIENT REQUEST                        │
+    │              (HTTP POST with image file)                     │
+    └──────────────────────────┬──────────────────────────────────┘
+                               │
+    ┌──────────────────────────▼──────────────────────────────────┐
+    │                   FastAPI Application                        │
+    │  - CORS middleware                                           │
+    │  - Request validation (Pydantic schemas)                     │
+    │  - Static file serving (frontend)                           │
+    └──────────────────────────┬──────────────────────────────────┘
+                               │
+    ┌──────────────────────────▼──────────────────────────────────┐
+    │                   File Upload Handler                        │
+    │  - Validate file type and size                               │
+    │  - Save to temporary storage                                 │
+    │  - Convert to processable format                            │
+    └──────────────────────────┬──────────────────────────────────┘
+                               │
+    ┌──────────────────────────▼──────────────────────────────────┐
+    │                DeepfakePredictor Service                     │
+    │  - Load and cache PyTorch model                              │
+    │  - Preprocess image (resize, normalize)                      │
+    │  - Run inference                                             │
+    │  - Generate attention heatmap (optional)                     │
+    └──────────────────────────┬──────────────────────────────────┘
+                               │
+    ┌──────────────────────────▼──────────────────────────────────┐
+    │                   Response Builder                           │
+    │  - Format prediction results                                 │
+    │  - Convert heatmap to base64                                 │
+    │  - Calculate statistics                                      │
+    └──────────────────────────┬──────────────────────────────────┘
+                               │
+    ┌──────────────────────────▼──────────────────────────────────┐
+    │                   JSON Response                              │
+    │  - prediction: "Real" or "Deepfake"                          │
+    │  - confidence: float (0-1)                                   │
+    │  - probabilities: {real: float, fake: float}                 │
+    │  - processing_time: milliseconds                             │
+    │  - heatmap: base64 string (optional)                         │
+    └──────────────────────────────────────────────────────────────┘
+
+KEY FILES:
+
+    api/main.py
+        - FastAPI application entry point
+        - Endpoint definitions:
+            • GET  /health           - Health check
+            • POST /api/predict      - Single image prediction
+            • GET  /api/stats        - Get prediction statistics
+            • POST /api/predict/batch - Batch predictions (planned)
+        - Application state management
+        - Model initialization on startup
+        - Static file serving
+
+    api/schemas.py
+        - Pydantic models for request/response validation
+        - PredictionRequest: Input validation
+        - PredictionResult: Response format
+        - PredictionWithHeatmap: Extended response with heatmap
+        - ErrorResponse: Error handling format
+        - APIConfig: Configuration settings
+
+    src/inference.py
+        - DeepfakePredictor class
+        - Model loading and caching
+        - Image preprocessing pipeline
+        - Inference execution
+        - Heatmap generation using Grad-CAM
+        - Post-processing of predictions
+
+    src/model.py
+        - Neural network architecture definition
+        - EfficientNet-B0 backbone
+        - Custom classification head
+        - Model utilities and helpers
+
+    src/utils.py
+        - Image validation functions
+        - File handling utilities
+        - Logging helpers
+        - Common utilities
+
+    src/config.py
+        - Configuration constants
+        - Hyperparameters
+        - Path definitions
+        - Class mappings
+
+REQUEST FLOW FOR IMAGE PREDICTION:
+
+    1. Client sends POST request to /api/predict with image file
+    2. FastAPI receives request and validates file using UploadFile
+    3. File is validated for type, size, and format
+    4. Image is temporarily saved to uploads/ directory
+    5. DeepfakePredictor loads image and preprocesses it:
+       - Resize to 224x224
+       - Convert to RGB
+       - Normalize using ImageNet mean/std
+       - Convert to tensor
+    6. Model performs forward pass through EfficientNet-B0
+    7. Output logits are converted to probabilities using sigmoid
+    8. If heatmap requested, Grad-CAM generates attention map
+    9. Results are formatted into JSON response
+    10. Temporary file is cleaned up
+    11. Response sent back to client
+
+APPLICATION STATE:
+
+    AppState (Global Singleton):
+        - predictor: DeepfakePredictor instance (loaded on startup)
+        - supabase_client: Optional Supabase client
+        - supabase_enabled: Boolean flag
+        - start_time: Server start timestamp
+        - total_predictions: Counter for all predictions
+        - real_count: Counter for "Real" predictions
+        - deepfake_count: Counter for "Deepfake" predictions
+        - total_processing_time: Cumulative processing time
+
+CONFIGURATION:
+
+    Environment Variables (.env):
+        # API Settings
+        API_HOST=0.0.0.0
+        API_PORT=8000
+        DEBUG_MODE=True
+        
+        # Model Settings
+        MODEL_PATH=models/deepfake_detector_best.pth
+        USE_CUDA=False
+        
+        # Supabase (Optional)
+        SUPABASE_URL=https://xxxxx.supabase.co
+        SUPABASE_ANON_KEY=your_anon_key
+        SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+        SUPABASE_JWT_SECRET=your_jwt_secret
+
+ERROR HANDLING:
+
+    - HTTPException for client errors (400, 404)
+    - 500 errors for server/model failures
+    - Detailed logging for debugging
+    - Graceful degradation when Supabase unavailable
+
+LOGGING:
+
+    - Structured logging using Python's logging module
+    - Log levels: DEBUG, INFO, WARNING, ERROR, CRITICAL
+    - Logs stored in logs/ directory
+    - Console output for development
+    - Timestamp and module tracking
+
+SECURITY CONSIDERATIONS:
+
+    - CORS configured for all origins (restrict in production)
+    - File size limits enforced (10 MB default)
+    - File type validation (only images allowed)
+    - Input sanitization via Pydantic
+    - Environment variables for secrets
+    - No authentication currently (planned for future)
+
+PERFORMANCE OPTIMIZATIONS:
+
+    - Model loaded once on startup (singleton pattern)
+    - GPU acceleration support (CUDA)
+    - Async/await for I/O operations
+    - Efficient image processing with OpenCV
+    - Response streaming for large files
+
+MONITORING:
+
+    - Health check endpoint for uptime monitoring
+    - Statistics endpoint for usage tracking
+    - Processing time metrics
+    - Prediction counts and distribution
+
+FUTURE ENHANCEMENTS:
+
+    - Batch prediction endpoint
+    - Authentication and user management
+    - Database integration for persistence
+    - Rate limiting
+    - Caching layer
+    - Load balancing support
+    - Docker containerization
+    - Kubernetes deployment

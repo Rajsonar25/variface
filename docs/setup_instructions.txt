@@ -1,0 +1,344 @@
+================================================================================
+                         SETUP INSTRUCTIONS
+                    Complete Installation Guide
+================================================================================
+
+SYSTEM REQUIREMENTS:
+    - Python 3.8 or higher
+    - pip (Python package manager)
+    - Virtual environment (venv or conda)
+    - 4GB RAM minimum (8GB+ recommended for GPU)
+    - 2GB free disk space
+    - Optional: NVIDIA GPU with CUDA support for faster inference
+
+SUPPORTED PLATFORMS:
+    - Windows 10/11
+    - macOS 10.15+
+    - Linux (Ubuntu 20.04+, Debian, CentOS)
+
+================================================================================
+                        STEP 1: CLONE REPOSITORY
+================================================================================
+
+If using Git:
+    git clone <repository-url>
+    cd variface
+
+Or download and extract the ZIP file.
+
+================================================================================
+                        STEP 2: CREATE VIRTUAL ENVIRONMENT
+================================================================================
+
+Windows (PowerShell):
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+
+Windows (CMD):
+    python -m venv .venv
+    .venv\Scripts\activate.bat
+
+macOS/Linux:
+    python3 -m venv .venv
+    source .venv/bin/activate
+
+Verify activation:
+    Your terminal prompt should show (.venv) prefix
+
+================================================================================
+                        STEP 3: INSTALL DEPENDENCIES
+================================================================================
+
+Install all required packages:
+    pip install --upgrade pip
+    pip install -r requirements.txt
+
+Expected packages:
+    - fastapi              # Web framework
+    - uvicorn              # ASGI server
+    - python-multipart     # File upload support
+    - torch                # PyTorch (deep learning)
+    - torchvision          # Image preprocessing
+    - opencv-python        # Image processing
+    - pillow               # Image handling
+    - numpy                # Numerical computing
+    - python-dotenv        # Environment variables
+    - supabase             # Optional: Database client
+    - pydantic             # Data validation
+    - pydantic-settings    # Settings management
+
+Installation time: 5-15 minutes depending on internet speed
+
+CUDA Support (Optional):
+    For GPU acceleration, install PyTorch with CUDA:
+    
+    pip uninstall torch torchvision
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118
+    
+    Replace cu118 with your CUDA version (11.8, 12.1, etc.)
+
+================================================================================
+                        STEP 4: DOWNLOAD MODEL WEIGHTS
+================================================================================
+
+The pre-trained model file is NOT included in the repository due to size.
+
+Option 1: Download from provided link
+    - Get deepfake_detector_best.pth from [link to be provided]
+    - Place file in: models/deepfake_detector_best.pth
+
+Option 2: Train your own model
+    - Prepare dataset in data/raw/ folder
+    - Run: python src/train.py
+    - Model saved to: models/deepfake_detector_best.pth
+
+Option 3: Use sample model (lower accuracy)
+    - Use lightweight model for testing
+    - Not recommended for production
+
+Verify model exists:
+    Windows: dir models\deepfake_detector_best.pth
+    macOS/Linux: ls models/deepfake_detector_best.pth
+
+================================================================================
+                        STEP 5: CONFIGURE ENVIRONMENT
+================================================================================
+
+Create .env file in project root:
+    Windows: copy .env.example .env
+    macOS/Linux: cp .env.example .env
+
+Edit .env file with your settings:
+
+    # ==================== API CONFIGURATION ====================
+    API_HOST=0.0.0.0
+    API_PORT=8000
+    DEBUG_MODE=True
+    
+    # ==================== MODEL CONFIGURATION ====================
+    MODEL_PATH=models/deepfake_detector_best.pth
+    USE_CUDA=False
+    
+    # ==================== SUPABASE (OPTIONAL) ====================
+    # Leave blank to run without database
+    SUPABASE_URL=
+    SUPABASE_ANON_KEY=
+    SUPABASE_SERVICE_ROLE_KEY=
+    SUPABASE_JWT_SECRET=
+
+For GPU support:
+    Set USE_CUDA=True (only if you have NVIDIA GPU with CUDA installed)
+
+================================================================================
+                        STEP 6: VERIFY INSTALLATION
+================================================================================
+
+Test Python imports:
+    python -c "import torch; import fastapi; import cv2; print('OK')"
+
+Check PyTorch and CUDA:
+    python -c "import torch; print(f'PyTorch: {torch.__version__}'); print(f'CUDA Available: {torch.cuda.is_available()}')"
+
+Expected output (CPU):
+    PyTorch: 2.1.0+cpu
+    CUDA Available: False
+
+Expected output (GPU):
+    PyTorch: 2.1.0+cu118
+    CUDA Available: True
+
+================================================================================
+                        STEP 7: START THE SERVER
+================================================================================
+
+Run the FastAPI server:
+    python -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+
+Alternative using batch file (Windows):
+    .\start.bat
+
+Alternative using shell script (macOS/Linux):
+    ./start.sh
+
+Expected output:
+    INFO:     Uvicorn running on http://0.0.0.0:8000
+    INFO:     Loading model from: models/deepfake_detector_best.pth
+    INFO:     ✅ Model loaded successfully!
+    INFO:     🌐 API running on 0.0.0.0:8000
+
+If you see errors, check:
+    - Virtual environment is activated
+    - Dependencies installed correctly
+    - Model file exists
+    - Port 8000 is not in use
+
+================================================================================
+                        STEP 8: ACCESS THE APPLICATION
+================================================================================
+
+Open web browser and navigate to:
+    http://localhost:8000/static/index.html
+
+Or use the root URL (auto-redirects):
+    http://localhost:8000/
+
+You should see the Variface web interface.
+
+Test the API documentation:
+    http://localhost:8000/docs        (Swagger UI)
+    http://localhost:8000/redoc       (ReDoc)
+
+================================================================================
+                        STEP 9: TEST THE SYSTEM
+================================================================================
+
+1. Health Check:
+   Visit: http://localhost:8000/health
+   Should return: {"status": "healthy", "model_loaded": true}
+
+2. Upload Test Image:
+   - Click the upload area or drag & drop an image
+   - Click "Analyze Image"
+   - View prediction results
+
+3. Test with Sample Images:
+   Use images from data/processed/test/ folder
+
+================================================================================
+                        OPTIONAL: SUPABASE SETUP
+================================================================================
+
+If you want to use Supabase for authentication and storage:
+
+1. Create Supabase account:
+   Visit: https://supabase.com/
+
+2. Create new project:
+   - Choose project name
+   - Set database password
+   - Select region
+
+3. Get credentials:
+   Go to: Project Settings → API
+   Copy:
+   - Project URL
+   - Anon/Public key
+   - Service Role key
+   - JWT Secret
+
+4. Update .env file:
+   SUPABASE_URL=https://xxxxx.supabase.co
+   SUPABASE_ANON_KEY=eyJhbGci...
+   SUPABASE_SERVICE_ROLE_KEY=eyJhbGci...
+   SUPABASE_JWT_SECRET=your-jwt-secret
+
+5. Restart server:
+   Stop server (Ctrl+C)
+   Start again: python -m uvicorn api.main:app --reload
+
+Note: Supabase is OPTIONAL. The app works without it.
+
+================================================================================
+                        TROUBLESHOOTING
+================================================================================
+
+ISSUE: "ModuleNotFoundError: No module named 'fastapi'"
+SOLUTION: 
+    - Activate virtual environment
+    - Run: pip install -r requirements.txt
+
+ISSUE: "FileNotFoundError: models/deepfake_detector_best.pth"
+SOLUTION:
+    - Download model weights
+    - Place in models/ folder
+    - Or update MODEL_PATH in .env
+
+ISSUE: "Port 8000 is already in use"
+SOLUTION:
+    - Change port in .env: API_PORT=8001
+    - Or kill process using port 8000
+    Windows: netstat -ano | findstr :8000
+             taskkill /PID <process_id> /F
+    Linux:   lsof -ti:8000 | xargs kill -9
+
+ISSUE: "CUDA out of memory"
+SOLUTION:
+    - Set USE_CUDA=False in .env
+    - Or reduce batch size
+    - Or use smaller model
+
+ISSUE: "Import error: DLL load failed" (Windows)
+SOLUTION:
+    - Install Visual C++ Redistributable
+    - Download from Microsoft website
+
+ISSUE: Server starts but frontend doesn't load
+SOLUTION:
+    - Check frontend/ folder exists
+    - Verify static files are present
+    - Check browser console for errors
+
+ISSUE: Predictions are very slow
+SOLUTION:
+    - Enable GPU (USE_CUDA=True) if available
+    - Reduce image size
+    - Check CPU usage
+
+ISSUE: "Supabase connection failed"
+SOLUTION:
+    - Verify credentials in .env
+    - Check internet connection
+    - Supabase is optional - app works without it
+
+================================================================================
+                        PRODUCTION DEPLOYMENT
+================================================================================
+
+For production deployment:
+
+1. Update .env:
+   DEBUG_MODE=False
+   API_HOST=0.0.0.0
+
+2. Use production ASGI server:
+   gunicorn api.main:app -w 4 -k uvicorn.workers.UvicornWorker
+
+3. Set up reverse proxy (Nginx/Apache)
+
+4. Enable HTTPS/SSL
+
+5. Configure firewall
+
+6. Set up monitoring and logging
+
+7. Use environment-specific .env files
+
+See deployment guides for detailed instructions.
+
+================================================================================
+                        GETTING HELP
+================================================================================
+
+If you encounter issues:
+
+1. Check this documentation
+2. Review error logs in logs/ folder
+3. Check GitHub Issues
+4. Consult API documentation at /docs endpoint
+5. Contact support [to be added]
+
+================================================================================
+                        NEXT STEPS
+================================================================================
+
+After successful setup:
+
+1. Read backend_architecture.txt for system understanding
+2. Review api_endpoints.txt for API reference
+3. Explore the code in src/ folder
+4. Try training your own model
+5. Customize the frontend
+6. Implement authentication (see authentication_plan.txt)
+7. Deploy to production
+
+Enjoy using Variface! 🎬

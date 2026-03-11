@@ -1,0 +1,373 @@
+================================================================================
+                      AUTHENTICATION IMPLEMENTATION PLAN
+                         Future Authentication System
+================================================================================
+
+CURRENT STATUS:
+    Authentication functionality has been REMOVED from the application.
+    The previous Google OAuth implementation was incomplete and broken.
+    This document outlines the plan for a clean, robust authentication system.
+
+AUTHENTICATION STRATEGY:
+    A hybrid approach supporting multiple authentication methods:
+    
+    1. Email/Password Authentication (Supabase Auth)
+    2. OAuth 2.0 Providers (Google, GitHub, Microsoft)
+    3. Magic Link / Passwordless (Email-based)
+    4. API Key Authentication (for programmatic access)
+
+================================================================================
+                          PHASE 1: EMAIL/PASSWORD AUTH
+================================================================================
+
+APPROACH:
+    Use Supabase Authentication for secure, managed auth without building
+    a custom authentication system.
+
+SIGNUP FLOW:
+    1. User visits /signup.html
+    2. User enters email, password, full name
+    3. Frontend validates input (email format, password strength)
+    4. Frontend calls POST /api/auth/signup
+    5. Backend calls Supabase Auth to create user
+    6. Supabase sends verification email
+    7. User clicks verification link
+    8. User redirected to /login.html
+    9. User logs in to access application
+
+LOGIN FLOW:
+    1. User visits /login.html
+    2. User enters email and password
+    3. Frontend calls POST /api/auth/login
+    4. Backend validates credentials with Supabase
+    5. Backend returns JWT access token + refresh token
+    6. Frontend stores tokens in localStorage
+    7. Frontend redirects to /index.html (main app)
+    8. All subsequent API calls include JWT in Authorization header
+
+TOKEN MANAGEMENT:
+    - Access Token: Short-lived (1 hour), sent with each request
+    - Refresh Token: Long-lived (30 days), used to get new access tokens
+    - Tokens stored in localStorage (consider httpOnly cookies for production)
+    - Automatic token refresh when access token expires
+
+SECURITY FEATURES:
+    - HTTPS only in production
+    - Password hashing via Supabase (bcrypt)
+    - Email verification required
+    - Password reset via email
+    - Rate limiting on auth endpoints
+    - CSRF protection
+    - Account lockout after failed attempts
+
+================================================================================
+                        PHASE 2: OAUTH 2.0 PROVIDERS
+================================================================================
+
+SUPPORTED PROVIDERS:
+    1. Google OAuth 2.0
+    2. GitHub OAuth
+    3. Microsoft Azure AD (future)
+
+GOOGLE OAUTH FLOW:
+    1. User clicks "Sign in with Google" on /login.html
+    2. Frontend calls GET /api/auth/oauth/google/authorize
+    3. Backend generates OAuth authorization URL with:
+       - client_id (from Google Cloud Console)
+       - redirect_uri (http://localhost:8000/api/auth/oauth/google/callback)
+       - scope (openid email profile)
+       - state (CSRF token)
+    4. Backend returns authorization URL
+    5. Frontend redirects browser to Google login page
+    6. User authenticates with Google
+    7. Google redirects back to callback URL with authorization code
+    8. Backend exchanges code for access token
+    9. Backend retrieves user profile from Google
+    10. Backend creates/updates user in database
+    11. Backend generates JWT tokens
+    12. Backend redirects to frontend with tokens in URL fragment
+    13. Frontend extracts tokens, stores them, redirects to app
+
+PROVIDER CONFIGURATION:
+    
+    Google:
+        - Console: https://console.cloud.google.com/
+        - Create OAuth 2.0 Client ID
+        - Authorized redirect URIs:
+            http://localhost:8000/api/auth/oauth/google/callback
+            https://yourdomain.com/api/auth/oauth/google/callback
+        - Environment variables:
+            GOOGLE_CLIENT_ID=xxx.apps.googleusercontent.com
+            GOOGLE_CLIENT_SECRET=xxx
+    
+    GitHub:
+        - Settings: https://github.com/settings/developers
+        - Create OAuth App
+        - Authorization callback URL:
+            http://localhost:8000/api/auth/oauth/github/callback
+        - Environment variables:
+            GITHUB_CLIENT_ID=xxx
+            GITHUB_CLIENT_SECRET=xxx
+
+UNIFIED USER PROFILE:
+    All OAuth providers map to a unified user structure:
+    {
+        "id": "uuid",
+        "email": "user@example.com",
+        "full_name": "John Doe",
+        "avatar_url": "https://...",
+        "provider": "google",
+        "provider_user_id": "google-user-id"
+    }
+
+================================================================================
+                        PHASE 3: MAGIC LINK AUTH
+================================================================================
+
+PASSWORDLESS AUTHENTICATION:
+    1. User enters email on /login.html
+    2. Backend generates secure one-time token
+    3. Backend sends email with magic link:
+       https://yourdomain.com/auth/verify?token=xxx
+    4. User clicks link
+    5. Backend validates token (expires in 15 minutes)
+    6. Backend creates session and returns JWT tokens
+    7. User logged in without password
+
+BENEFITS:
+    - No password to remember
+    - No password to be breached
+    - Simpler user experience
+    - Email serves as second factor
+
+================================================================================
+                        PHASE 4: API KEY AUTHENTICATION
+================================================================================
+
+FOR PROGRAMMATIC ACCESS:
+    1. Authenticated users can generate API keys in dashboard
+    2. API keys stored hashed in database
+    3. API requests include key in header:
+       Authorization: Bearer api_key_xxx
+    4. Backend validates key and rate limits
+
+API KEY FEATURES:
+    - Named keys ("Production Server", "CI/CD Pipeline")
+    - Individual rate limits per key
+    - Expiration dates
+    - Usage tracking
+    - Revocation
+
+EXAMPLE USAGE:
+    curl -X POST http://localhost:8000/api/predict \
+         -H "Authorization: Bearer api_key_xxxxxxxxxxxx" \
+         -F "file=@image.jpg"
+
+================================================================================
+                          BACKEND IMPLEMENTATION
+================================================================================
+
+NEW ENDPOINTS:
+
+POST /api/auth/signup
+    Request:
+        {
+            "email": "user@example.com",
+            "password": "SecurePass123!",
+            "full_name": "John Doe"
+        }
+    Response:
+        {
+            "message": "Verification email sent",
+            "user_id": "uuid"
+        }
+
+POST /api/auth/login
+    Request:
+        {
+            "email": "user@example.com",
+            "password": "SecurePass123!"
+        }
+    Response:
+        {
+            "access_token": "jwt_token",
+            "refresh_token": "refresh_token",
+            "user": {
+                "id": "uuid",
+                "email": "user@example.com",
+                "full_name": "John Doe"
+            }
+        }
+
+POST /api/auth/refresh
+    Request:
+        {
+            "refresh_token": "refresh_token"
+        }
+    Response:
+        {
+            "access_token": "new_jwt_token"
+        }
+
+POST /api/auth/logout
+    Request: (Authorization header with JWT)
+    Response:
+        {
+            "message": "Logged out successfully"
+        }
+
+GET /api/auth/me
+    Request: (Authorization header with JWT)
+    Response:
+        {
+            "id": "uuid",
+            "email": "user@example.com",
+            "full_name": "John Doe",
+            "created_at": "2026-01-01T00:00:00Z"
+        }
+
+POST /api/auth/forgot-password
+    Request:
+        {
+            "email": "user@example.com"
+        }
+    Response:
+        {
+            "message": "Password reset email sent"
+        }
+
+POST /api/auth/reset-password
+    Request:
+        {
+            "token": "reset_token",
+            "new_password": "NewSecurePass123!"
+        }
+    Response:
+        {
+            "message": "Password reset successfully"
+        }
+
+GET /api/auth/oauth/{provider}/authorize
+    Response:
+        {
+            "authorization_url": "https://accounts.google.com/..."
+        }
+
+GET /api/auth/oauth/{provider}/callback
+    Query params: code, state
+    Response: Redirect to frontend with tokens
+
+================================================================================
+                          FRONTEND IMPLEMENTATION
+================================================================================
+
+NEW PAGES:
+    - /landing.html      - Landing page for new visitors
+    - /login.html        - Login page (email/password + OAuth)
+    - /signup.html       - Signup page
+    - /index.html        - Main application (requires authentication)
+
+AUTH UTILITIES (auth.js):
+    - isAuthenticated() - Check if user has valid token
+    - getAccessToken() - Retrieve stored access token
+    - refreshAccessToken() - Get new access token
+    - logout() - Clear tokens and redirect to login
+    - redirectToProtected() - Protect routes
+
+PROTECTED ROUTES:
+    - Check authentication on page load
+    - Redirect to /login.html if not authenticated
+    - Store intended destination for post-login redirect
+
+EXAMPLE PROTECTION:
+    // At top of index.html <script>
+    if (!isAuthenticated()) {
+        localStorage.setItem('redirect_after_login', window.location.href);
+        window.location.href = '/login.html';
+    }
+
+================================================================================
+                          SECURITY BEST PRACTICES
+================================================================================
+
+1. PASSWORD REQUIREMENTS:
+   - Minimum 8 characters
+   - Contains uppercase and lowercase
+   - Contains numbers
+   - Contains special characters
+   - Not in common password list
+
+2. TOKEN SECURITY:
+   - Short access token lifetime (1 hour)
+   - Refresh token rotation
+   - Secure, httpOnly cookies in production
+   - CSRF tokens for state validation
+
+3. RATE LIMITING:
+   - 5 failed login attempts = 15 minute lockout
+   - Max 10 signup attempts per hour per IP
+   - OAuth callback rate limiting
+
+4. EMAIL VERIFICATION:
+   - Required before full account access
+   - Resend verification email option
+   - Expiring verification links (24 hours)
+
+5. HTTPS ENFORCEMENT:
+   - All production traffic over HTTPS
+   - Secure cookie flags
+   - HSTS headers
+
+6. SESSION MANAGEMENT:
+   - Logout invalidates tokens
+   - Concurrent session limits
+   - Session timeout after inactivity
+
+================================================================================
+                          IMPLEMENTATION TIMELINE
+================================================================================
+
+Phase 1: Email/Password Authentication (Week 1-2)
+    - Supabase setup
+    - Signup/login endpoints
+    - Frontend login/signup pages
+    - Token management
+    - Email verification
+
+Phase 2: OAuth Providers (Week 3)
+    - Google OAuth integration
+    - GitHub OAuth integration
+    - Unified user profiles
+    - Provider linking
+
+Phase 3: Enhanced Security (Week 4)
+    - Rate limiting
+    - Password reset
+    - Magic link auth
+    - Account lockout
+
+Phase 4: API Keys (Week 5)
+    - Key generation
+    - Key management dashboard
+    - API key validation
+    - Usage tracking
+
+================================================================================
+                          TESTING CHECKLIST
+================================================================================
+
+□ User can sign up with email/password
+□ User receives verification email
+□ User can log in after verification
+□ Invalid credentials show error
+□ Tokens are stored correctly
+□ Tokens are sent with API requests
+□ Expired tokens trigger refresh
+□ User can log out
+□ User can reset password
+□ OAuth login works with Google
+□ OAuth login works with GitHub
+□ Protected routes redirect to login
+□ Session persists across page reloads
+□ Rate limiting blocks brute force
+□ API keys work for programmatic access

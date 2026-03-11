@@ -1,0 +1,294 @@
+================================================================================
+                        DATABASE STRUCTURE DOCUMENTATION
+                           Supabase Schema Reference
+================================================================================
+
+OVERVIEW:
+    The application uses Supabase (PostgreSQL) for optional data persistence.
+    Database integration is currently minimal and will be expanded in future
+    versions to support user management, prediction history, and analytics.
+
+DATABASE PROVIDER:
+    Supabase (PostgreSQL 15+)
+    - Hosted PostgreSQL database
+    - Built-in authentication
+    - Real-time subscriptions
+    - REST API auto-generation
+    - Row-level security (RLS)
+
+CONNECTION:
+    Environment variables required:
+        SUPABASE_URL=https://xxxxx.supabase.co
+        SUPABASE_ANON_KEY=your_anon_key
+        SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+        SUPABASE_JWT_SECRET=your_jwt_secret
+
+================================================================================
+                          PLANNED DATABASE SCHEMA
+================================================================================
+
+NOTE: The following schema is PLANNED but NOT YET FULLY IMPLEMENTED.
+      Current version has minimal database integration.
+
+--------------------------------------------------------------------------------
+TABLE: users
+--------------------------------------------------------------------------------
+Description: Store user account information
+
+Columns:
+    id                  UUID PRIMARY KEY DEFAULT uuid_generate_v4()
+    email               VARCHAR(255) UNIQUE NOT NULL
+    password_hash       VARCHAR(255) (stored by Supabase Auth)
+    full_name           VARCHAR(255)
+    created_at          TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    updated_at          TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    last_login          TIMESTAMP WITH TIME ZONE
+    is_active           BOOLEAN DEFAULT TRUE
+    role                VARCHAR(50) DEFAULT 'user'
+    
+    -- OAuth fields
+    provider            VARCHAR(50)           -- 'email', 'google', 'github'
+    provider_user_id    VARCHAR(255)
+    avatar_url          TEXT
+
+Indexes:
+    - PRIMARY KEY on id
+    - UNIQUE INDEX on email
+    - INDEX on provider, provider_user_id
+
+Security:
+    - Row Level Security (RLS) enabled
+    - Users can only read/update their own data
+
+--------------------------------------------------------------------------------
+TABLE: predictions
+--------------------------------------------------------------------------------
+Description: Store prediction history and results
+
+Columns:
+    id                  UUID PRIMARY KEY DEFAULT uuid_generate_v4()
+    user_id             UUID REFERENCES users(id) ON DELETE CASCADE
+    image_id            UUID NOT NULL
+    image_filename      VARCHAR(255)
+    image_size_bytes    INTEGER
+    
+    -- Prediction results
+    prediction          VARCHAR(20) NOT NULL  -- 'Real' or 'Deepfake'
+    confidence          FLOAT NOT NULL        -- 0.0 to 1.0
+    real_probability    FLOAT NOT NULL
+    fake_probability    FLOAT NOT NULL
+    
+    -- Metadata
+    processing_time_ms  FLOAT
+    model_version       VARCHAR(50)
+    created_at          TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    
+    -- Storage references
+    image_url           TEXT                  -- Supabase Storage URL
+    heatmap_url         TEXT                  -- Heatmap Storage URL
+    
+    -- Additional data
+    metadata            JSONB                 -- Extra model outputs
+
+Indexes:
+    - PRIMARY KEY on id
+    - INDEX on user_id
+    - INDEX on created_at
+    - INDEX on prediction
+
+Security:
+    - RLS enabled
+    - Users can only access their own predictions
+    - Anonymous predictions stored with null user_id
+
+Sample Query:
+    SELECT 
+        prediction,
+        confidence,
+        processing_time_ms,
+        created_at
+    FROM predictions
+    WHERE user_id = 'user-uuid-here'
+    ORDER BY created_at DESC
+    LIMIT 10;
+
+--------------------------------------------------------------------------------
+TABLE: analytics
+--------------------------------------------------------------------------------
+Description: Aggregate statistics and metrics
+
+Columns:
+    id                  SERIAL PRIMARY KEY
+    date                DATE NOT NULL
+    hour                INTEGER             -- 0-23 for hourly stats
+    
+    -- Counters
+    total_predictions   INTEGER DEFAULT 0
+    real_count          INTEGER DEFAULT 0
+    deepfake_count      INTEGER DEFAULT 0
+    
+    -- Performance
+    avg_processing_time FLOAT
+    avg_confidence      FLOAT
+    
+    -- User metrics
+    unique_users        INTEGER DEFAULT 0
+    anonymous_count     INTEGER DEFAULT 0
+    
+    updated_at          TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+
+Indexes:
+    - PRIMARY KEY on id
+    - UNIQUE INDEX on (date, hour)
+
+Use Case:
+    - Dashboard analytics
+    - Performance monitoring
+    - Usage trends
+
+--------------------------------------------------------------------------------
+TABLE: api_keys (PLANNED FOR FUTURE)
+--------------------------------------------------------------------------------
+Description: API key management for programmatic access
+
+Columns:
+    id                  UUID PRIMARY KEY DEFAULT uuid_generate_v4()
+    user_id             UUID REFERENCES users(id) ON DELETE CASCADE
+    key_hash            VARCHAR(255) UNIQUE NOT NULL
+    key_name            VARCHAR(100)
+    
+    -- Limits
+    rate_limit_per_min  INTEGER DEFAULT 100
+    rate_limit_per_hour INTEGER DEFAULT 1000
+    
+    -- Status
+    is_active           BOOLEAN DEFAULT TRUE
+    expires_at          TIMESTAMP WITH TIME ZONE
+    last_used_at        TIMESTAMP WITH TIME ZONE
+    
+    created_at          TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+
+================================================================================
+                          SUPABASE STORAGE BUCKETS
+================================================================================
+
+BUCKET: user-uploads
+    Description: Store uploaded images
+    Public: false
+    File size limit: 10 MB
+    Allowed MIME types: image/jpeg, image/png, image/bmp, image/gif
+    
+    Path structure:
+        /{user_id}/{year}/{month}/{image_id}.jpg
+    
+    RLS Policy:
+        - Users can only upload to their own folder
+        - Users can only read their own files
+
+BUCKET: heatmaps
+    Description: Store generated attention heatmaps
+    Public: false
+    File size limit: 5 MB
+    Allowed MIME types: image/png
+    
+    Path structure:
+        /{user_id}/{prediction_id}_heatmap.png
+
+BUCKET: thumbnails (PLANNED)
+    Description: Store image thumbnails for quick loading
+    Public: false
+    File size limit: 1 MB
+
+================================================================================
+                          DATABASE FUNCTIONS
+================================================================================
+
+FUNCTION: update_user_last_login()
+    Description: Automatically update last_login timestamp
+    
+    Trigger: AFTER INSERT ON auth.sessions
+    
+    Action:
+        UPDATE users
+        SET last_login = NOW()
+        WHERE id = NEW.user_id;
+
+FUNCTION: calculate_daily_stats()
+    Description: Aggregate prediction statistics
+    
+    Called by: Cron job (runs every hour)
+    
+    Action:
+        INSERT INTO analytics (date, hour, total_predictions, real_count, deepfake_count)
+        SELECT 
+            CURRENT_DATE,
+            EXTRACT(HOUR FROM NOW()),
+            COUNT(*),
+            COUNT(*) FILTER (WHERE prediction = 'Real'),
+            COUNT(*) FILTER (WHERE prediction = 'Deepfake')
+        FROM predictions
+        WHERE created_at >= NOW() - INTERVAL '1 hour';
+
+================================================================================
+                          ROW LEVEL SECURITY (RLS)
+================================================================================
+
+Supabase RLS Policies:
+
+POLICY: users_select_own
+    ON users FOR SELECT
+    USING (auth.uid() = id)
+
+POLICY: users_update_own
+    ON users FOR UPDATE
+    USING (auth.uid() = id)
+
+POLICY: predictions_insert_authenticated
+    ON predictions FOR INSERT
+    WITH CHECK (auth.uid() = user_id OR user_id IS NULL)
+
+POLICY: predictions_select_own
+    ON predictions FOR SELECT
+    USING (auth.uid() = user_id OR user_id IS NULL)
+
+================================================================================
+                          CURRENT IMPLEMENTATION
+================================================================================
+
+Status: MINIMAL INTEGRATION
+
+Currently Implemented:
+    - Supabase client initialization (optional)
+    - Basic connection testing
+    - Authentication infrastructure (disabled)
+
+NOT Yet Implemented:
+    - User table creation
+    - Prediction persistence
+    - Storage bucket usage
+    - Analytics aggregation
+    - RLS policies
+
+The application currently works WITHOUT database connection.
+All data is stored in-memory and lost on server restart.
+
+Future versions will add full database integration for:
+    - User authentication and profiles
+    - Prediction history persistence
+    - Analytics and reporting
+    - API key management
+
+================================================================================
+                          MIGRATION PLAN
+================================================================================
+
+To fully implement database support:
+
+1. Create Supabase project
+2. Run SQL migrations to create tables
+3. Set up storage buckets
+4. Configure RLS policies
+5. Update backend code to persist predictions
+6. Add user management endpoints
+7. Implement history retrieval
+8. Add analytics dashboard
