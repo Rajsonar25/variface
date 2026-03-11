@@ -23,7 +23,6 @@ RUN pip install --no-cache-dir -r requirements-render.txt
 COPY api/ ./api/
 COPY src/ ./src/
 COPY models/ ./models/
-COPY .env .env
 
 EXPOSE 8000
 
