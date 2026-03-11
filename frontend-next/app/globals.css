@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+/* ======= CSS Custom Properties (Theme System) ======= */
+:root {
+  /* Accent colors */
+  --primary-color: #00ADB5;
+  --primary-hover: #009da5;
+  --primary-light: #e6f9fa;
+  --secondary-color: #00ADB5;
+
+  /* Semantic colors */
+  --success-color: #10b981;
+  --success-bg: #ecfdf5;
+  --danger-color: #ef4444;
+  --danger-bg: #fef2f2;
+  --warning-color: #f59e0b;
+  --warning-bg: #fffbeb;
+  --info-color: #00ADB5;
+  --info-bg: #e6f9fa;
+
+  /* Neutrals */
+  --bg-primary: #EEEEEE;
+  --bg-secondary: #e5e5e5;
+  --bg-tertiary: #d6d6d6;
+  --bg-elevated: #ffffff;
+  --border-color: #c8c8c8;
+  --border-hover: #b0b0b0;
+  --text-primary: #222831;
+  --text-secondary: #393E46;
+  --text-muted: #6b7280;
+  --text-inverse: #EEEEEE;
+
+  /* Spacing */
+  --sidebar-width: 260px;
+  --sidebar-collapsed-width: 68px;
+  --header-height: 64px;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1);
+
+  /* Transitions */
+  --transition-fast: 150ms ease;
+  --transition-base: 200ms ease;
+  --transition-slow: 300ms ease;
+
+  /* Font sizes */
+  --font-size-base: 16px;
+}
+
+/* Dark mode */
+.dark {
+  --primary-color: #00ADB5;
+  --primary-hover: #00c4cd;
+  --primary-light: #1a3a3c;
+  --secondary-color: #00ADB5;
+  --info-color: #00ADB5;
+  --info-bg: #1a3a3c;
+  --bg-primary: #222831;
+  --bg-secondary: #1b2028;
+  --bg-tertiary: #393E46;
+  --bg-elevated: #393E46;
+  --border-color: #4a5060;
+  --border-hover: #5a6070;
+  --text-primary: #EEEEEE;
+  --text-secondary: #c8c8c8;
+  --text-muted: #8892a0;
+  --text-inverse: #222831;
+  --shadow-sm: 0 1px 2px 0 rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.4);
+  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.5);
+}
+
+/* Accent color variants */
+.accent-teal   { --primary-color: #00ADB5; --primary-hover: #009da5; --primary-light: #e6f9fa; }
+.accent-purple { --primary-color: #8b5cf6; --primary-hover: #7c3aed; --primary-light: #f5f3ff; }
+.accent-green  { --primary-color: #10b981; --primary-hover: #059669; --primary-light: #ecfdf5; }
+.accent-orange { --primary-color: #f59e0b; --primary-hover: #d97706; --primary-light: #fffbeb; }
+
+
+.dark.accent-teal   { --primary-light: #1a3a3c; }
+.dark.accent-purple { --primary-light: #2e1065; }
+.dark.accent-green  { --primary-light: #064e3b; }
+.dark.accent-orange { --primary-light: #451a03; }
+
+
+/* Font size variants */
+.font-small  { --font-size-base: 14px; }
+.font-medium { --font-size-base: 16px; }
+.font-large  { --font-size-base: 18px; }
+
+/* Compact mode */
+.compact { --font-size-base: calc(var(--font-size-base) - 1px); }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
