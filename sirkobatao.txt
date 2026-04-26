@@ -1,0 +1,203 @@
+VARIFACE - PROJECT EXPLANATION NOTES
+
+1. Project Title
+Variface: AI-Powered Deepfake Detection System
+
+2. One-Line Introduction
+Variface is a deep learning based system that detects whether an image or video is real or manipulated, and presents the result through a web interface and REST API.
+
+3. Problem Statement
+Deepfake content is becoming common on social media and digital platforms. It can be used for misinformation, fraud, impersonation, and cyber abuse. This project aims to help identify suspicious media automatically using AI.
+
+4. Main Objective
+- Detect deepfake images
+- Detect deepfake videos
+- Allow URL-based video scanning
+- Show confidence scores and explainable outputs
+- Provide a usable interface for real users, not just a notebook demo
+
+5. What This Project Does
+- User uploads an image or video, or pastes a public video URL
+- Backend validates the media
+- AI model processes the content
+- System returns prediction: REAL or DEEPFAKE
+- It also returns confidence, frame-level details for videos, and optional heatmap visualization for images
+
+6. Core Features
+- Image deepfake detection
+- Video deepfake detection
+- URL video analysis using yt-dlp
+- Face detection and face alignment for videos
+- Attention heatmap for image predictions
+- Authentication support with Supabase
+- Prediction history tracking
+- Health and stats API endpoints
+- Responsive frontend for desktop and mobile
+
+7. Tech Stack
+Frontend:
+- Next.js frontend for the main user experience
+- HTML/CSS/JavaScript based UI concepts from the earlier version
+
+Backend:
+- FastAPI
+- Uvicorn
+- Pydantic schemas
+
+AI/ML:
+- PyTorch
+- EfficientNet-B0 model
+- OpenCV
+- MediaPipe FaceLandmarker
+
+Other Integrations:
+- Supabase for auth/storage/database support
+- yt-dlp for downloading videos from supported URLs
+
+8. High-Level Architecture
+User Interface
+   -> FastAPI backend
+   -> preprocessing and validation
+   -> deepfake model inference
+   -> response with prediction and analytics
+
+For images:
+Image upload -> preprocess -> EfficientNet-B0 -> REAL/DEEPFAKE + confidence + heatmap
+
+For videos:
+Video upload/URL -> frame extraction -> face detection -> face alignment -> per-frame prediction -> score aggregation -> final label
+
+9. Model Details
+- Base model: EfficientNet-B0
+- Type: CNN-based binary classifier
+- Classes: REAL and DEEPFAKE
+- Input size: 224 x 224
+- Trained using deepfake datasets stored in the project dataset/archive folders
+
+10. Image Detection Pipeline
+- Validate uploaded image
+- Resize and normalize image
+- Pass image to model
+- Get class probabilities
+- Return label and confidence
+- If requested, generate heatmap/overlay for explainability
+
+11. Video Detection Pipeline
+- Accept uploaded video or video URL
+- Extract frames at intervals
+- Detect face in each frame using MediaPipe, with OpenCV DNN fallback
+- Align the face based on landmarks
+- Crop the face region
+- Run the same image model on each face crop
+- Aggregate frame scores using trimmed mean, median, and majority vote
+- Produce final video label and confidence
+
+12. URL Analysis Feature
+This is one of the stronger parts of the project.
+- User pastes a public URL
+- System downloads the video temporarily using yt-dlp
+- Video is checked for size and duration limits
+- Then the same video pipeline runs on it
+- This makes the app more practical because users do not need to manually download the media first
+
+13. Important Limits and Validation
+- Image size limit: about 10 MB
+- Video size limit: about 100 MB for uploads
+- URL download size limit: about 150 MB
+- URL duration limit: 120 seconds
+- Video pipeline duration cap for analysis: about 60 seconds depending on endpoint logic
+- File type and format validation is applied before processing
+
+14. API Endpoints
+- GET /health -> checks whether backend and model are running
+- GET /api/stats -> returns usage statistics
+- POST /api/predict -> image prediction
+- POST /api/predict-video -> uploaded video prediction
+- POST /api/analyze-url -> video prediction from URL
+
+15. Output Given by the System
+For image:
+- Label
+- Confidence
+- Probability distribution
+- Processing time
+- Heatmap and blended image if requested
+
+For video:
+- Prediction
+- Confidence
+- Frames analyzed
+- Faces detected
+- Frames without face
+- Deepfake ratio
+- Duration
+- Per-frame scores
+- Aggregation details
+- Audio/combined details where available
+
+16. Why This Project Is Good
+- It solves a real-world problem
+- It combines AI + backend + frontend + deployment thinking
+- It is not limited to just model training; it is a complete application
+- It supports explainability using heatmaps and frame-level outputs
+- It can work with both direct file uploads and URLs
+
+17. Practical Challenges Solved During Development
+- Handling large media files safely
+- Face detection failure in some video frames
+- Aligning faces before prediction for better consistency
+- Making long-running video analysis stable
+- Improving frontend-backend communication
+- Error handling for invalid links, oversized videos, and timeout cases
+
+18. Security and Reliability Considerations
+- URL validation is used to reduce unsafe internal/private address access
+- File validation is applied before inference
+- Temporary files are cleaned after processing
+- Health endpoint helps monitoring
+- Backend handles user-facing error messages properly
+
+19. Current Status
+- Core image detection is working
+- Video detection is working
+- URL-based video analysis is working
+- Frontend and backend both run locally
+- Project also has production deployment setup history
+
+20. Real Educational Value
+This project demonstrates:
+- Machine learning model usage in a real application
+- Computer vision pipeline design
+- API development with FastAPI
+- Full-stack integration
+- Error handling and production thinking
+- Explainable AI concepts
+
+21. Future Scope
+- Improve model accuracy with more training data
+- Add better audio deepfake detection
+- Add batch processing
+- Add admin dashboard and reporting
+- Add stronger authentication and user management
+- Optimize inference for faster performance on low-end systems
+
+22. Short Viva Explanation
+"Variface is a full-stack AI project for deepfake detection. It uses an EfficientNet-B0 deep learning model to classify images and video frames as real or fake. For videos, it first extracts frames, detects and aligns faces, then predicts each frame and combines the results. The system is built using FastAPI, PyTorch, OpenCV, MediaPipe, and a web frontend, so it is not just a model but a complete usable application."
+
+23. If Sir Asks: What Is Unique Here?
+You can say:
+- Same model is reused smartly for both image and video analysis
+- Video pipeline includes face detection and alignment, which improves quality
+- URL scanning makes it closer to a real product
+- Heatmaps and frame-level results improve explainability
+
+24. If Sir Asks: What Did You Learn?
+You can say:
+- How to integrate AI models into real applications
+- How to handle media preprocessing for computer vision
+- How to build APIs around machine learning systems
+- How to debug performance, validation, and long-running requests
+- How to design a project beyond just training accuracy
+
+25. Final Conclusion
+Variface is a practical deepfake detection platform that combines deep learning, computer vision, backend engineering, and frontend usability. It is useful as both an academic project and a foundation for real-world media authenticity tools.

@@ -110,10 +110,18 @@ def download_video(url: str) -> str:
         if info is None:
             raise RuntimeError("yt-dlp returned no info for this URL")
 
+        # Check if video was rejected by duration filter before looking for file
+        duration = info.get("duration")
+        if duration is not None and duration > MAX_URL_VIDEO_DURATION:
+            raise RuntimeError(
+                f"Video is too long ({int(duration)}s). "
+                f"Maximum allowed duration is {MAX_URL_VIDEO_DURATION}s."
+            )
+
         # Find the downloaded file
         downloaded = _find_downloaded_file(tmpdir)
         if downloaded is None:
-            raise RuntimeError("Download succeeded but no output file found")
+            raise RuntimeError("Download completed but no video file was saved")
 
         # Double-check file size
         if Path(downloaded).stat().st_size > MAX_DOWNLOAD_SIZE:
